@@ -3,254 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard</title>
-    <link rel="icon" type="image/png" href="/trofeu_03.png">
+    <title>Corrida Maluca — Goiânia</title>
+    <link rel="icon" type="image/png" href="trofeu_03.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('corrida2:tema'))||'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
     <script src="teste.js" defer></script>
-    <style>
-        .tabs-container a {
-            text-decoration: none !important;
-            border-bottom: none !important;
-        }
-
-        /* ── Pista de corrida ── */
-        .track {
-            position: relative;
-            background: #1a2e1a;
-            border-radius: 12px;
-            padding: 10px 0;
-            overflow: hidden;
-            border: 2px solid #2d5a2d;
-        }
-
-        .track::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            right: 0;
-            top: 0;
-            bottom: 0;
-            background-image: repeating-linear-gradient(
-                to right,
-                transparent 0px,
-                transparent 40px,
-                rgba(255,255,255,0.06) 40px,
-                rgba(255,255,255,0.06) 80px
-            );
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        .finish-line {
-            position: absolute;
-            right: 10%;
-            top: 0;
-            bottom: 0;
-            width: 4px;
-            background: repeating-linear-gradient(
-                to bottom,
-                #fff 0px, #fff 8px,
-                #000 8px, #000 16px
-            );
-            opacity: 0.9;
-            z-index: 2;
-        }
-
-        .lane-divider {
-            position: absolute;
-            left: 2%;
-            right: 2%;
-            height: 0px;
-            border-top: 2px dashed rgba(255,255,255,0.25);
-            z-index: 1;
-        }
-
-        .car {
-            position: absolute;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            transition: left 1.2s cubic-bezier(.4,0,.2,1);
-            z-index: 3;
-        }
-
-        .car-emoji {
-            font-size: 22px;
-            line-height: 1;
-            filter: drop-shadow(0 0 4px rgba(255,255,255,0.3));
-        }
-
-        .car-label {
-            display: flex;
-            flex-direction: column;
-            gap: 0;
-        }
-
-        .car-name {
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 7px;
-            border-radius: 20px;
-            border: 1px solid currentColor;
-            white-space: nowrap;
-            line-height: 1.4;
-        }
-
-        .car-pts {
-            font-size: 10px;
-            font-weight: 600;
-            text-align: center;
-            opacity: 0.85;
-            margin-top: 1px;
-        }
-
-        /* ── Card lateral: Tipo OS + Top 10 empilhados ── */
-        .side-stack {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .top10-card {
-            background: white;
-            border-radius: 8px;
-            border: 1px solid #e2e8f0;
-            padding: 10px 12px;
-        }
-
-        .top10-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
-        }
-
-        .top10-header h3 {
-            margin: 0;
-            font-size: 0.8rem;
-            color: #1e293b;
-            font-weight: 700;
-        }
-
-        .top10-header select {
-            padding: 2px 4px;
-            font-size: 0.7rem;
-            border-radius: 4px;
-            background: #f8fafc;
-            color: #1e293b;
-            border: 1px solid #cbd5e1;
-            cursor: pointer;
-        }
-
-        #listaTop10Mensal {
-            list-style: none;
-            padding: 0;
-            margin: 0;
-        }
-
-        .analise-detalhada {
-            display: flex;
-            justify-content: space-around;
-            align-items: center;
-            margin-top: 15px;
-            text-align: center;
-        }
-
-        .stat-item b  { font-size: 1.2rem; color: #fde047; }
-        .stat-item p  { font-size: 0.8rem; margin: 0; color: #cbd5e1; }
-    </style>
 </head>
-<body>
+<body data-modo="corrida" data-unidade="Goiânia">
 
-    <div class="tabs-container" id="tabsMenu">
-        <a href="index.html"    class="tab active">📍 Goiânia</a>
-        <a href="palmas.html"     class="tab">📍 Palmas</a>
-        <a href="imperatriz.html" class="tab">📍 Imperatriz</a>
-        <a href="araguaina.html"  class="tab">📍 Araguaína</a>
-        <a href="geral.html"      class="tab geral">🌍 Visão Geral</a>
+    <header class="top">
+        <div class="wrap">
+            <div class="brand"><span class="flag"></span><b>CORRIDA MALUCA</b></div>
+            <nav class="tabs" aria-label="Unidades">
+            <a href="index.html" class="on">Goiânia</a>
+            <a href="palmas.html">Palmas</a>
+            <a href="imperatriz.html">Imperatriz</a>
+            <a href="araguaina.html">Araguaína</a>
+            <a href="geral.html" class="geral">Visão geral</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="wrap status">
+        <b id="status">🔄 Conectando...</b>
+        <span class="mut" id="syncStatus">Aguardando dados...</span>
+        <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="btnTema" aria-pressed="false">🌙 Modo escuro</button><button class="btn red" id="btnTv">📺 Modo TV</button></span>
     </div>
 
-    <div class="header">
-        <span id="titleUnit">📊 Corrida Maluca - País Goiânia</span>
-        <div style="font-size:12px;color:#10b981;">
-            <span id="status">🔄 Conectando...</span><br>
-            <span id="syncStatus" style="color:#64748b;">Aguardando dados...</span>
-        </div>
-    </div>
+    <main id="app">
+        <section class="wrap"><div class="card vazio">Carregando a planilha…</div></section>
+    </main>
 
-    <div id="unitView">
+    <footer>🚀 Desenvolvido por <a href="https://devmarcosdutra.netlify.app" target="_blank" rel="noopener noreferrer">Marcos Dutra</a>,
+        <a href="https://rayaneborba.netlify.app" target="_blank" rel="noopener noreferrer">Rayane Borba</a> e
+        <a href="https://jhom.netlify.app" target="_blank" rel="noopener noreferrer">Jhom Pablo</a></footer>
 
-        <div class="race">
-            <h3>🏁 Corrida do Mês (Meta: 200 Pontos)</h3>
-            <div class="track" id="raceTrack">
-                <div class="finish-line"></div>
-            </div>
-            <div id="mesTotal"></div>
-        </div>
-
-        <div class="kpis" id="kpisContainer"></div>
-
-        <div class="grid">
-
-            <div>
-                <div class="card">
-                    <h3>📈 Evolução Mensal</h3>
-                    <canvas id="chart"></canvas>
-                </div>
-                <div class="card">
-                    <h3>📌 Totais Gerais em Pontos</h3>
-                    <div id="totaisGerais" class="totais"></div>
-                </div>
-            </div>
-
-            <div class="side-stack">
-
-                <div class="card">
-                    <div class="header-chart">
-                        <h3 style="margin:0;">🎯 Tipo de OS</h3>
-                        <select id="filtroPessoa" class="filter-select" onchange="renderDoughnut()"></select>
-                    </div>
-                    <canvas id="chartTipo" style="height:180px;"></canvas>
-
-                    <div id="individualWidget" style="margin-top:10px;padding:8px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                            <span style="font-size:0.75rem;font-weight:700;color:#1e293b;">👤 Análise Individual</span>
-                            <select id="filtroIndividual" onchange="renderIndividualStats()"
-                                    style="padding:2px 4px;font-size:0.7rem;border-radius:4px;background:white;color:#1e293b;border:1px solid #cbd5e1;cursor:pointer;"></select>
-                        </div>
-                        <div id="statsIndividualText" style="display:flex;justify-content:space-around;gap:4px;"></div>
-                        <div style="position:relative;height:80px;margin-top:6px;">
-                            <canvas id="chartIndividual"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="top10-card">
-                    <div class="top10-header">
-                        <h3>🏆 Top 10 Mensal</h3>
-                        <select id="filtroMesRanking" onchange="renderTop10Mensal()"></select>
-                    </div>
-                    <ul id="listaTop10Mensal"></ul>
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-    <footer>🚀 Desenvolvido pelo <a href="https://devmarcosdutra.netlify.app" target="_blank"
-            rel="noopener noreferrer">Marcos Dutra</a> ,<a href="https://rayaneborba.netlify.app"
-            target="_blank" rel="noopener noreferrer">Rayane Borba</a> e <a href="https://jhom.netlify.app"
-            target="_blank" rel="noopener noreferrer">Jhom Pablo</a></footer>
-
-
-    <script>
-        window.onload = () => {
-            currentTab = 'Goiânia';
-            atualizar();
-        };
-    </script>
+    <button class="btn sairtv" id="btnSairTv">✕ Sair do Modo TV</button>
+    <div class="toast" id="toast" role="status"></div>
 </body>
 </html>
