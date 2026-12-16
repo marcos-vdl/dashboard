@@ -205,10 +205,10 @@ const info = (p) => pessoasCoresGlobais[p] || { id: p, nome: formatarNome(p), em
 // =============================================================
 
 const getMesReferencia = (dados) => dados.length ? Math.max(...dados.map(d => d.mes)) : mesDoCiclo(new Date()).mes;
+// Pontos por pessoa no mês (ou no ano, sem mês). Só entra quem tem linha no período.
 function pontosPorPessoa(dados, mes) {
     const r = {};
-    dados.forEach(d => { if (!(d.pessoa in r)) r[d.pessoa] = 0; });
-    dados.filter(d => mes === undefined || d.mes === mes).forEach(d => { r[d.pessoa] += d.pontos; });
+    dados.filter(d => mes === undefined || d.mes === mes).forEach(d => { r[d.pessoa] = (r[d.pessoa] || 0) + d.pontos; });
     return r;
 }
 const somaTipo = (f) => f.reduce((s, d) => ({ i: s.i + d.qtdInterno, m: s.m + d.qtdMeio, d: s.d + d.qtdDia }), { i: 0, m: 0, d: 0 });
@@ -228,7 +228,7 @@ const nivelDe  = (t) => {
 
 function historicoDiario(unidade, dados, mes, c) {
     const doMes  = dados.filter(d => d.mes === mes);
-    const pessoas = [...new Set(dados.map(d => d.pessoa))];
+    const pessoas = [...new Set(doMes.map(d => d.pessoa))];
     const pts = {};
     pessoas.forEach(p => { pts[p] = Array(c.dia).fill(0); });
 
@@ -319,6 +319,29 @@ function confete(cor) {
 // =============================================================
 //  PEÇAS COMUNS DAS TELAS
 // =============================================================
+
+// Mês mostrado na tela: o escolhido na lista, ou o mais recente da planilha.
+function mesDaTela(dados) {
+    const ref   = getMesReferencia(dados);
+    const meses = [...new Set(dados.map(d => d.mes))].sort((a, b) => a - b);
+    const mes   = tela.mes !== null && meses.includes(tela.mes) ? tela.mes : ref;
+    return { mes, ref, meses, atual: mes === ref };
+}
+function seletorMes(m) {
+    return `<label class="chip mes-sel">📅 <select id="selMesTela" aria-label="Ver outro mês">${m.meses.map(i =>
+        `<option value="${i}" ${i === m.mes ? 'selected' : ''}>${LONGOS[i]}${i === m.ref ? ' (atual)' : ''}</option>`).join('')}</select></label>`;
+}
+function ligarSeletorMes() {
+    $('selMesTela')?.addEventListener('change', (e) => {
+        clearTimeout(replay.tocando); replay.tocando = null; replay.pendente = false;
+        const v = +e.target.value;
+        tela.mes = v === getMesReferencia(dadosGlobais) ? null : v;
+        const aviso = tela.avisar; tela.avisar = false;
+        renderizar(dadosGlobais);
+        tela.avisar = aviso;
+    });
+}
+const feedOutroMes = (m) => `<p class="mut">O feed acompanha o mês atual. Volte para ${LONGOS[m.ref]} na lista do topo para ver.</p>`;
 
 function heroCab(titulo, sub, chips) {
     return `<div class="hero-head"><div><h2>${titulo}</h2><div class="sub">${sub}</div></div><div class="chips">${chips}</div></div>`;
@@ -489,19 +512,21 @@ function ligarIndividual(dados, mes, comUnidade) {
 let replay = { tocando: null, vel: 1, dia: 0, ordem: null, pendente: false };
 
 function telaCorrida(unidade, dados) {
-    const mes = getMesReferencia(dados);
+    const m   = mesDaTela(dados);
+    const mes = m.mes;
     const c   = cicloDoMes(mes);
     const hist = historicoDiario(unidade, dados, mes, c);
+    const semHistorico = hist.fonte === 'navegador' && c.fechado && hist.guardados === 0;
     const rkMes = ordenar(pontosPorPessoa(dados, mes), MAX_NA_PISTA);
     const faixas = rkMes.map(r => r.id);                 // cada piloto na sua faixa
-    const eventos = compararComAnterior(unidade, mes, ordenar(pontosPorPessoa(dados, mes)), tela.avisar);
+    const eventos = m.atual ? compararComAnterior(unidade, mes, ordenar(pontosPorPessoa(dados, mes)), tela.avisar) : null;
     const pontosDoDia = (d) => Object.fromEntries(Object.entries(hist.pts).map(([p, a]) => [p, a[d - 1] || 0]));
     const INI = 6, FIM = 86;
 
     $('app').innerHTML = `
     <section class="wrap" style="margin-top:4px">
         <div class="hero">
-            ${heroCab(`CORRIDA DE ${LONGOS[mes].toUpperCase()}`, subCiclo(c), chipsCiclo(c))}
+            ${heroCab(`CORRIDA DE ${LONGOS[mes].toUpperCase()}`, subCiclo(c), seletorMes(m) + chipsCiclo(c))}
             <div class="grade">
                 <div class="torre" aria-label="Classificação"><div class="torre-h"><span>POS · PILOTO</span><span>PTS · DIF</span></div><ol id="torre"></ol></div>
                 <div>
@@ -511,13 +536,15 @@ function telaCorrida(unidade, dados) {
                         <div class="chegada"></div>
                         ${faixas.map((_, i) => `<div class="lane"><span class="num">${i + 1}</span></div>`).join('')}
                     </div>
-                    <div class="replay">
+                    <div class="replay" ${semHistorico ? 'hidden' : ''}>
                         <button class="play" id="btnPlay" aria-label="Ver replay do mês">▶</button>
                         <div class="dia" id="diaLbl"></div>
                         <input type="range" id="scrub" min="1" max="${c.dia}" value="${c.dia}" aria-label="Dia da corrida">
                         <div class="vel" id="vel">${[1, 2, 4].map(v => `<button data-v="${v}" class="${v === replay.vel ? 'on' : ''}">${v}x</button>`).join('')}</div>
                     </div>
-                    <div class="ticker"><b class="tl">CORRIDA</b><span id="tickTxt">${hist.fonte === 'navegador' && hist.guardados < 3
+                    <div class="ticker"><b class="tl">CORRIDA</b><span id="tickTxt">${semHistorico
+                        ? `Resultado final de ${LONGOS[mes]} (fechou em ${ddmm(c.fim)}). O replay dia a dia aparece nos meses em que o painel ficou aberto, ou se a coluna A tiver a data de cada OS.`
+                        : hist.fonte === 'navegador' && hist.guardados < 3
                         ? `O replay vai se formando: este navegador guarda os pontos de cada dia (${hist.guardados} dia${hist.guardados === 1 ? '' : 's'} até agora).`
                         : 'Aperte ▶ para ver o replay do mês, dia a dia.'}</span></div>
                 </div>
@@ -525,7 +552,7 @@ function telaCorrida(unidade, dados) {
             <div class="foot" id="raceFoot"></div>
         </div>
     </section>
-    <section class="wrap secao"><h2>O que aconteceu na corrida</h2><p class="mut">Ultrapassagens, recordes e chegadas, comparando cada sincronização com a anterior.</p><div class="feed">${htmlFeed(eventos)}</div></section>
+    <section class="wrap secao"><h2>O que aconteceu na corrida</h2><p class="mut">Ultrapassagens, recordes e chegadas, comparando cada sincronização com a anterior.</p><div class="feed">${eventos ? htmlFeed(eventos) : feedOutroMes(m)}</div></section>
     <section class="wrap secao"><h2>Pilotos</h2><p class="mut">Posição, quanto falta para a chegada, comparação com o mês passado, nível do ano e conquistas.</p><div class="pilotos">${cardsPilotos(dados, mes, c)}</div></section>
     <section class="wrap secao"><h2>Gráficos</h2><p class="mut">Pontos por mês, de onde eles vêm e a análise de cada analista.</p>
         <div class="g2">
@@ -640,7 +667,8 @@ function telaCorrida(unidade, dados) {
         };
         replay.tocando = setTimeout(passo, 1100 / replay.vel);
     };
-    tela.tocar = tocar;
+    tela.tocar = semHistorico ? null : tocar;
+    ligarSeletorMes();
 
     replay.dia = c.dia; replay.ordem = null;
     desenharDia(c.dia, false);
@@ -682,10 +710,11 @@ function narra(txt) {
 // =============================================================
 
 function telaPodio(unidade, dados) {
-    const mes = getMesReferencia(dados);
+    const m   = mesDaTela(dados);
+    const mes = m.mes;
     const c   = cicloDoMes(mes);
     const rk  = ordenar(pontosPorPessoa(dados, mes));
-    const eventos = compararComAnterior(unidade, mes, rk, tela.avisar);
+    const eventos = m.atual ? compararComAnterior(unidade, mes, rk, tela.avisar) : null;
     const equipeDe = (p) => EQUIPES_PALMAS.find(e => e.id === p.equipe) || { id: p.equipe, nome: p.equipe ? formatarNome(p.equipe) : 'Sem equipe', e: '👥', cor: '#64748b' };
     const subEquipe = (p) => `${equipeDe(p).e} ${equipeDe(p).nome}`;
     const idsEquipes = [...new Set(dados.map(d => d.equipe))];
@@ -700,7 +729,7 @@ function telaPodio(unidade, dados) {
     $('app').innerHTML = `
     <section class="wrap" style="margin-top:4px">
         <div class="hero">
-            ${heroCab(`PÓDIO DE ${LONGOS[mes].toUpperCase()}`, subCiclo(c), chipsCiclo(c))}
+            ${heroCab(`PÓDIO DE ${LONGOS[mes].toUpperCase()}`, subCiclo(c), seletorMes(m) + chipsCiclo(c))}
             ${podioGrande(rk, subEquipe)}
             <div class="cola">${rk.slice(3, 8).map((r, i) => `<span>${i + 4}º ${esc(info(r.id).nome)} · <b>${r.pts}</b></span>`).join('')}</div>
             <div class="foot">
@@ -711,7 +740,7 @@ function telaPodio(unidade, dados) {
             </div>
         </div>
     </section>
-    <section class="wrap secao"><h2>O que aconteceu no mês</h2><p class="mut">Quem passou quem e quem chegou aos 200, a cada sincronização.</p><div class="feed">${htmlFeed(eventos)}</div></section>
+    <section class="wrap secao"><h2>O que aconteceu no mês</h2><p class="mut">Quem passou quem e quem chegou aos 200, a cada sincronização.</p><div class="feed">${eventos ? htmlFeed(eventos) : feedOutroMes(m)}</div></section>
     <section class="wrap secao"><h2>Equipes</h2><p class="mut">A ordem é pela média por analista, para equipe pequena competir de igual com equipe grande.</p>
         <div class="equipes">${equipes.map((e, k) => `<div class="card eqc" style="--c:${e.cor}">
             <h3><span>${k + 1}º · ${e.e} ${esc(e.nome)}</span><b>${e.total}</b></h3>
@@ -736,6 +765,7 @@ function telaPodio(unidade, dados) {
     </section>`;
 
     animarPodio();
+    ligarSeletorMes();
     baseCharts();
     chartEvolucao($('chEvo'), equipes.map(e => ({ nome: e.nome, cor: e.cor, valor: (i) => dados.filter(d => d.equipe === e.id && d.mes === i).reduce((s, d) => s + d.pontos, 0) })), mes, false, false);
     chartPontosPorTipo($('chTipo'), equipes.map(e => e.nome), equipes.map(e => somaTipo(dados.filter(d => d.equipe === e.id && d.mes === mes))));
@@ -754,10 +784,11 @@ function telaPodio(unidade, dados) {
 // =============================================================
 
 function telaGeral(dados) {
-    const mes = getMesReferencia(dados);           // antes: mês do calendário
+    const m   = mesDaTela(dados);                  // antes: mês do calendário
+    const mes = m.mes;
     const c   = cicloDoMes(mes);
     const rk  = ordenar(pontosPorPessoa(dados, mes));
-    const eventos = compararComAnterior('Geral', mes, rk.slice(0, 10), tela.avisar);
+    const eventos = m.atual ? compararComAnterior('Geral', mes, rk.slice(0, 10), tela.avisar) : null;
     const nomeUni = (p) => p.unidade;
     const porUni = UNIDADES.map(u => {
         const r = ordenar(pontosPorPessoa(dados.filter(d => d.unidade === u), mes));
@@ -772,7 +803,7 @@ function telaGeral(dados) {
     $('app').innerHTML = `
     <section class="wrap" style="margin-top:4px">
         <div class="hero">
-            ${heroCab(`OS MELHORES DE ${LONGOS[mes].toUpperCase()}`, `Todas as unidades juntas · ${subCiclo(c)}`, chipsCiclo(c))}
+            ${heroCab(`OS MELHORES DE ${LONGOS[mes].toUpperCase()}`, `Todas as unidades juntas · ${subCiclo(c)}`, seletorMes(m) + chipsCiclo(c))}
             ${podioGrande(rk, nomeUni)}
             <div class="cola">${rk.slice(3, 10).map((r, i) => `<span>${i + 4}º ${esc(info(r.id).nome)} (${esc(info(r.id).unidade)}) · <b>${r.pts}</b></span>`).join('')}</div>
             <div class="foot">
@@ -791,7 +822,7 @@ function telaGeral(dados) {
                 ${p ? `<div class="ld"><span class="e">${p.emoji}</span><span><b>${esc(p.nome)}</b><span class="mut">lidera com ${x.lider.pts} pts</span></span></div>` : '<p class="mut">Sem dados.</p>'}</div>`;
         }).join('')}</div>
     </section>
-    <section class="wrap secao"><h2>O que aconteceu no mês</h2><p class="mut">Mudanças no top 10 da empresa a cada sincronização.</p><div class="feed">${htmlFeed(eventos)}</div></section>
+    <section class="wrap secao"><h2>O que aconteceu no mês</h2><p class="mut">Mudanças no top 10 da empresa a cada sincronização.</p><div class="feed">${eventos ? htmlFeed(eventos) : feedOutroMes(m)}</div></section>
     <section class="wrap secao"><h2>Ranking da empresa</h2><p class="mut">Top 10 de todas as unidades, no mês ou no ano.</p>
         <div class="g2">
             <div class="card"><div class="ch-head"><h3 id="rkTit">Top 10</h3><div class="ctl">
@@ -811,6 +842,7 @@ function telaGeral(dados) {
     </section>`;
 
     animarPodio();
+    ligarSeletorMes();
     baseCharts();
     chartEvolucao($('chEvo'), UNIDADES.map(u => ({ nome: u, cor: CORES_UNIDADE[u], valor: (i) => dados.filter(d => d.unidade === u && d.mes === i).reduce((s, d) => s + d.pontos, 0) })), mes, false, false);
     chartPontosPorTipo($('chComp'), UNIDADES, UNIDADES.map(u => somaTipo(dados.filter(d => d.unidade === u && d.mes === mes))));
@@ -837,7 +869,7 @@ function telaGeral(dados) {
 //  ATUALIZAR (busca a planilha e desenha a tela da página)
 // =============================================================
 
-const tela = { avisar: false, tocar: null };
+const tela = { avisar: false, tocar: null, mes: null };   // mes: null = mês mais recente da planilha
 
 async function atualizar() {
     const modo    = document.body.dataset.modo || 'corrida';
@@ -886,7 +918,7 @@ function renderizar(dados) {
     const unidade = document.body.dataset.unidade || 'Goiânia';
     // Guarda o que está escolhido nas listas para não perder ao redesenhar.
     const escolhas = {};
-    document.querySelectorAll('#app select[id]').forEach(s => { escolhas[s.id] = s.value; });
+    document.querySelectorAll('#app select[id]:not(#selMesTela)').forEach(s => { escolhas[s.id] = s.value; });
     const rolagem = window.scrollY;
 
     limparCharts();

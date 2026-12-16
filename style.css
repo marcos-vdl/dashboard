@@ -42,6 +42,10 @@ button{font:inherit;cursor:pointer}
 .hero-head .sub b{color:#fff}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{display:inline-flex;gap:6px;align-items:center;background:#ffffff12;border-radius:99px;padding:7px 12px;font-weight:600;font-size:14px}
+.mes-sel{padding:2px 4px 2px 12px}
+.mes-sel select{background:transparent;color:#fff;border:0;font:600 15px/1 Barlow,sans-serif;min-height:36px;padding:0 6px;cursor:pointer}
+.mes-sel select option{color:#111;background:#fff}
+.replay[hidden]{display:none}
 .chip.live{background:var(--red);color:#fff}
 .chip.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:pisca 1.2s infinite}
 @keyframes pisca{50%{opacity:.2}}
